@@ -3098,6 +3098,10 @@
     }
     return l;
   }
+  function pickIssueType(types = []) {
+    const std = types.filter((t) => !t.subtask && (t.hierarchyLevel == null ? !/epic|эпик/i.test(t.name) : t.hierarchyLevel === 0));
+    return std.find((t) => /^(task|задача|tâche|aufgabe|tarea|tarefa|attività|zadanie|görev)$/i.test(t.name.trim())) || std.find((t) => /story|история/i.test(t.name)) || std[0] || null;
+  }
 
   // src/frontend/api.js
   var B = null;
@@ -3192,8 +3196,7 @@
     if (!inForge) return { key: projectKey + "-?", preview: true };
     const tr = await requestJira(`/rest/api/3/issue/createmeta/${encodeURIComponent(projectKey)}/issuetypes`);
     const tj = tr.ok ? await tr.json() : {};
-    const types = (tj.issueTypes || tj.values || []).filter((t) => !t.subtask);
-    const type = types.find((t) => /^task$/i.test(t.name)) || types[0];
+    const type = pickIssueType(tj.issueTypes || tj.values || []);
     if (!type) throw new Error("No issue type available in " + projectKey);
     const r = await requestJira("/rest/api/3/issue", {
       method: "POST",

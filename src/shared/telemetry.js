@@ -515,3 +515,11 @@ export function fitLap(lap, maxChars = 200000) {
   }
   return l;
 }
+
+/* Jira issue type for a finding: a standard (level 0) type, preferring "Task" in any site language.
+   Never an epic (level 1) or a sub-task (level -1), whatever order Jira lists them in. */
+export function pickIssueType(types = []) {
+  const std = types.filter(t => !t.subtask && (t.hierarchyLevel == null ? !/epic|эпик/i.test(t.name) : t.hierarchyLevel === 0));
+  return std.find(t => /^(task|задача|tâche|aufgabe|tarea|tarefa|attività|zadanie|görev)$/i.test(t.name.trim()))
+    || std.find(t => /story|история/i.test(t.name)) || std[0] || null;
+}

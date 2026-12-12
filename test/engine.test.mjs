@@ -81,3 +81,10 @@ test('Confluence storage and CSV export', () => {
   const back = T.splitLaps(T.parseCSV(csv));
   assert.equal(back.length, 4); assert.ok(Math.abs(back[1].T - demo[1].laps[1].T) < 0.11);
 });
+
+test('Jira issue type: Task in any language, never an epic', () => {
+  const ru = [{ id: '1', name: 'Эпик', subtask: false, hierarchyLevel: 1 }, { id: '2', name: 'Задача', subtask: false, hierarchyLevel: 0 }, { id: '3', name: 'Подзадача', subtask: true, hierarchyLevel: -1 }];
+  assert.equal(T.pickIssueType(ru).id, '2');
+  assert.equal(T.pickIssueType([{ id: '9', name: 'Epic', subtask: false }, { id: '8', name: 'Bug', subtask: false }]).id, '8');
+  assert.equal(T.pickIssueType([{ id: '1', name: 'Epic', subtask: false, hierarchyLevel: 1 }]), null);
+});

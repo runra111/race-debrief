@@ -146,8 +146,7 @@ export async function createJiraTaskAction(payload) {
   if (!projectKey || !summary) return 'A project key and a summary are needed to create the task.';
   const tr = await api.asUser().requestJira(route`/rest/api/3/issue/createmeta/${projectKey}/issuetypes`);
   const tj = tr.ok ? await tr.json() : {};
-  const types = (tj.issueTypes || tj.values || []).filter(t => !t.subtask);
-  const type = types.find(t => /^task$/i.test(t.name)) || types[0];
+  const type = T.pickIssueType(tj.issueTypes || tj.values || []);
   if (!type) return `Could not find an issue type in project ${projectKey}. Check the key and your permissions.`;
   const body = {
     fields: {

@@ -6,7 +6,7 @@ let B = null;
 const bridge = async () => B || (B = await import('@forge/bridge'));
 const invoke = async (k, p) => (await bridge()).invoke(k, p);
 const requestJira = async (u, o) => (await bridge()).requestJira(u, o);
-import { demoSessions, weatherUrl, pickWeather, geocodeUrl, fitLap } from '../shared/telemetry.js';
+import { demoSessions, weatherUrl, pickWeather, geocodeUrl, fitLap, pickIssueType } from '../shared/telemetry.js';
 
 export const inForge = typeof window !== 'undefined' && !!window.__bridge;
 
@@ -63,8 +63,7 @@ export async function createJiraIssue({ projectKey, summary, lines }) {
   if (!inForge) return { key: projectKey + '-?', preview: true };
   const tr = await requestJira(`/rest/api/3/issue/createmeta/${encodeURIComponent(projectKey)}/issuetypes`);
   const tj = tr.ok ? await tr.json() : {};
-  const types = (tj.issueTypes || tj.values || []).filter(t => !t.subtask);
-  const type = types.find(t => /^task$/i.test(t.name)) || types[0];
+  const type = pickIssueType(tj.issueTypes || tj.values || []);
   if (!type) throw new Error('No issue type available in ' + projectKey);
   const r = await requestJira('/rest/api/3/issue', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
