@@ -19,6 +19,13 @@ test('resolver + Rovo actions end to end', async () => {
   assert.match(miss, /Could not find session A/);
   const j = await B.createJiraTaskAction({ projectKey: 'RACE', summary: 'T4 - brakes early', description: 'line 1\nline 2' });
   assert.equal(j, 'Created RACE-13: T4 - brakes early');
+  const fx = await B.checkFixesAction();
+  console.log('\n' + fx);
+  assert.match(fx, /RACE-12 · T4: .*IMPROVED/);
+  const s = await B.handler.getSession({ payload: { id: 'demo-fp1-b' } });
+  assert.ok(s.laps[1].thr && s.laps[1].lat && s.laps[1].gap, 'all channels stored');
+  const f2 = await B.handler.updateMeta({ payload: { id: 'demo-fp1-b', patch: { findings: [...s.meta.findings, { key: 'RACE-14', corner: 6, loss: 0.15, refId: 'demo-fp1-a', evil: '<x>' }, { junk: 1 }] } } });
+  assert.equal(f2.findings.length, 2); assert.equal(f2.findings[1].evil, undefined);
   const upd = await B.handler.updateMeta({ payload: { id: 'demo-fp1-a', patch: { notes: 'x', laps: [] } } });
   assert.equal(upd.notes, 'x'); assert.equal(upd.laps.length, 4, 'laps index cannot be overwritten');
   assert.equal(await B.handler.deleteSession({ payload: { id: 'demo-fp1-a' } }), true);

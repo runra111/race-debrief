@@ -22,6 +22,10 @@ modules:
           compare-laps with the reference as session A and the lap being examined as session B. Leave the
           lap numbers empty to use each session's best lap.
         - Use session-summary for best lap, theoretical best lap, consistency and conditions of one session.
+        - For "did the fix work", "is RACE-12 solved" or "what happened after the change", call check-fixes:
+          it re-measures every corner that became a Jira task in the driver's later session.
+        - Brake points come from the brake pedal when it is logged, otherwise from the deceleration.
+          Throttle data, when present, shows how far after the apex the driver reaches full throttle.
         - Always quote the numbers you were given: time per corner in seconds, brake points in metres, apex
           speeds in km/h. Name corners T1, T2 and so on.
         - Weather, track temperature, tyres, setup and traffic (dirty air) are recorded next to the data,
@@ -35,11 +39,13 @@ modules:
         - Where does Driver B lose time to Driver A?
         - Did the rear wing change in FP2 help Driver B?
         - How much time is Driver A leaving on the table?
+        - Did the fix for RACE-12 work?
       actions:
         - list-sessions
         - compare-laps
         - session-summary
         - create-jira-task
+        - check-fixes
   action:
     - key: list-sessions
       name: List telemetry sessions
@@ -83,6 +89,11 @@ modules:
           type: string
           required: true
           description: Name or id of the session.
+    - key: check-fixes
+      name: Check whether fixes worked
+      function: checkFixesAction
+      actionVerb: GET
+      description: For every finding that became a Jira task, compares that corner in the driver's later session with the reference and with before. Verdict fixed, improved, no change or worse, plus changed conditions.
     - key: create-jira-task
       name: Create a Jira task
       function: createJiraTaskAction
@@ -115,6 +126,8 @@ modules:
       handler: index.sessionSummaryAction
     - key: createJiraTaskAction
       handler: index.createJiraTaskAction
+    - key: checkFixesAction
+      handler: index.checkFixesAction
 resources:
   - key: main
     path: static/app
@@ -123,6 +136,8 @@ permissions:
     - storage:app
     - read:jira-work
     - write:jira-work
+    - read:page:confluence
+    - write:page:confluence
   content:
     styles:
       - unsafe-inline

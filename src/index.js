@@ -31,7 +31,7 @@ async function saveSession({ meta, laps }) {
   if (!Array.isArray(laps) || !laps.length) throw new Error('No laps to save.');
   if (laps.length > MAX_LAPS) throw new Error(`At most ${MAX_LAPS} laps per session — split the file.`);
   const id = meta.id || uid();
-  for (const l of laps) await kvs.set(lapKey(id, l.n), { n: l.n, T: l.T, t: l.t, v: l.v, gap: l.gap || null });
+  for (const l of laps) await kvs.set(lapKey(id, l.n), T.fitLap(l));          // stays under the 240 KiB value limit
   const m = { ...meta, id, laps: laps.map(l => ({ n: l.n, T: l.T })), gap: laps.some(l => l.gap), created: meta.created || new Date().toISOString() };
   await kvs.set(META + id, m);
   return m;
@@ -56,6 +56,15 @@ async function geocode({ q }) {
   return (j.results || []).map(p => ({ name: p.name, region: [p.admin1, p.country].filter(Boolean).join(', '), lat: p.latitude, lon: p.longitude }));
 }
 
+/* findings tracked for "did the fix work": keep only the known fields */
+function cleanFindings(list) {
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, 50).map(f => ({
+    key: String(f.key || '').slice(0, 40), corner: +f.corner || 0, loss: +f.loss || 0, refId: String(f.refId || '').slice(0, 60),
+    refLap: +f.refLap || null, lap: +f.lap || null, created: String(f.created || '').slice(0, 25),
+  })).filter(f => f.key && f.corner && f.refId);
+}
+
 /* ---------------- resolver for the Custom UI ---------------- */
 const resolver = new Resolver();
 resolver.define('listSessions', () => listMeta());
@@ -65,6 +74,7 @@ resolver.define('updateMeta', async ({ payload }) => {
   const { id, patch } = payload, cur = await kvs.get(META + id);
   if (!cur) throw new Error('Session not found.');
   const { laps, gap, created, ...safe } = patch || {};
+  if ('findings' in safe) safe.findings = cleanFindings(safe.findings);
   const next = { ...cur, ...safe, id };
   await kvs.set(META + id, next); return next;
 });
@@ -149,4 +159,20 @@ export async function createJiraTaskAction(payload) {
   const j = await r.json();
   if (!r.ok) return 'Jira refused the task: ' + ((j.errorMessages || []).concat(Object.values(j.errors || {})).join(' ') || r.status);
   return `Created ${j.key}: ${summary}`;
+}
+
+/* Rovo: did the actions on tracked findings work? Loads only the sessions involved. */
+export async function checkFixesAction() {
+  const all = await listMeta(), withF = all.filter(m => (m.findings || []).length);
+  if (!withF.length) return 'No findings are tracked yet. Create a Jira task from a finding in the Race Debrief macro; after the same driver\'s next session on that track it is re-checked automatically.';
+  const need = new Set();
+  for (const m of withF) {
+    need.add(m.id); for (const f of m.findings) need.add(f.refId);
+    for (const o of all) if (o.driver === m.driver && o.track === m.track && (o.date || '') > (m.date || '')) need.add(o.id);
+  }
+  const list = [];
+  for (const id of need) { const meta = all.find(m => m.id === id); if (meta) list.push(await analysed(meta)); }
+  const fx = T.fixChecks(list);
+  return 'Tracked findings (corner time vs the reference before and after the change):\n' + fx.map(f => '- ' + T.fixText(f)).join('\n') +
+    '\n\nVerdicts: fixed = within 0.05 s of the reference now; improved / worse = changed by more than 0.05 s against the session where it was found. Conditions that changed are listed because they may explain part of the difference.';
 }

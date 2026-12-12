@@ -1,0 +1,40 @@
+{
+  "name": "race-debrief-mcp",
+  "version": "0.1.0",
+  "description": "MCP server and JS library for lap telemetry debriefs: brake points, apexes, corner-by-corner time loss, theoretical best, fix tracking. Works with Claude and any MCP client.",
+  "type": "module",
+  "bin": {
+    "race-debrief-mcp": "./server.js"
+  },
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "files": [
+    "server.js",
+    "lib",
+    "examples",
+    "README.md"
+  ],
+  "scripts": {
+    "sync": "node scripts/sync.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "telemetry",
+    "motorsport",
+    "racing",
+    "karting",
+    "formula-student",
+    "sim-racing"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  }
+}

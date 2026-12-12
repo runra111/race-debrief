@@ -6,7 +6,7 @@ let B = null;
 const bridge = async () => B || (B = await import('@forge/bridge'));
 const invoke = async (k, p) => (await bridge()).invoke(k, p);
 const requestJira = async (u, o) => (await bridge()).requestJira(u, o);
-import { demoSessions, weatherUrl, pickWeather, geocodeUrl } from '../shared/telemetry.js';
+import { demoSessions, weatherUrl, pickWeather, geocodeUrl, fitLap } from '../shared/telemetry.js';
 
 export const inForge = typeof window !== 'undefined' && !!window.__bridge;
 
@@ -22,7 +22,7 @@ const local = {
   async saveSession({ meta, laps }) {
     const db = load(), id = meta.id || uid();
     db.meta[id] = { ...meta, id, laps: lapIndex(laps), gap: laps.some(l => l.gap), created: meta.created || new Date().toISOString() };
-    db.laps[id] = laps; save(db); return db.meta[id];
+    db.laps[id] = laps.map(l => fitLap(l, 120000)); save(db); return db.meta[id];
   },
   async updateMeta(id, patch) { const db = load(); if (!db.meta[id]) throw new Error('Session not found'); db.meta[id] = { ...db.meta[id], ...patch, id }; save(db); return db.meta[id]; },
   async deleteSession(id) { const db = load(); delete db.meta[id]; delete db.laps[id]; save(db); return true; },
@@ -74,6 +74,34 @@ export async function createJiraIssue({ projectKey, summary, lines }) {
   if (!r.ok) throw new Error((j.errorMessages || []).concat(Object.values(j.errors || {})).join(' ') || 'Jira error ' + r.status);
   return { key: j.key };
 }
+
+/* ---------- Jira status for tracked findings ---------- */
+export async function jiraStatuses(keys) {
+  if (!inForge || !keys.length) return {};
+  const out = {};
+  await Promise.all(keys.map(async k => {
+    try { const r = await requestJira(`/rest/api/3/issue/${encodeURIComponent(k)}?fields=status`); if (r.ok) { const j = await r.json(); out[k] = { name: j.fields.status.name, cat: j.fields.status.statusCategory?.key }; } } catch { /* issue may be gone */ }
+  }));
+  return out;
+}
+
+/* ---------- Confluence: publish the debrief as a child page of the current page ---------- */
+export async function publishPage({ title, storage }) {
+  if (!inForge) return { preview: true };
+  const b = await bridge(), c = await b.view.getContext(), pageId = c.extension?.content?.id;
+  if (!pageId) throw new Error('Open the macro on a saved Confluence page to publish.');
+  const pr = await b.requestConfluence(`/wiki/api/v2/pages/${pageId}`);
+  if (!pr.ok) throw new Error('Could not read this page (' + pr.status + ')');
+  const page = await pr.json();
+  const r = await b.requestConfluence('/wiki/api/v2/pages', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ spaceId: page.spaceId, status: 'current', title, parentId: pageId, body: { representation: 'storage', value: storage } }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error((j.errors || []).map(e => e.title || e.detail).join(' ') || 'Confluence error ' + r.status);
+  return { id: j.id, url: (c.siteUrl || '') + '/wiki' + (j._links?.webui || '') };
+}
+export async function openUrl(url) { if (inForge) (await bridge()).router.open(url); else window.open(url, '_blank', 'noopener'); }
 
 export async function pageLink() {
   if (!inForge) return '';
