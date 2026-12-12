@@ -1,0 +1,138 @@
+modules:
+  macro:
+    - key: race-debrief-macro
+      resource: main
+      resolver:
+        function: resolver
+      title: Race Debrief
+      description: Compare laps from your data logger, see where time is lost corner by corner, and turn findings into Jira tasks.
+  rovo:agent:
+    - key: race-engineer
+      name: Race Engineer
+      description: Reads your team's lap telemetry, explains where a driver loses time and files the follow-up as Jira tasks.
+      prompt: |
+        You are the Race Engineer for a small motorsport team (student, club, karting or sim racing).
+        The team stores lap telemetry in Race Debrief. Each session has laps, conditions (weather, track
+        temperature, surface, tyres, setup), a gap-to-car-ahead channel when available, driver notes and
+        sometimes a linked Jira issue.
+
+        How to work:
+        - Start with list-sessions when you do not know the exact session names.
+        - To answer "where does X lose time", "why was this lap slower" or "did the change help", call
+          compare-laps with the reference as session A and the lap being examined as session B. Leave the
+          lap numbers empty to use each session's best lap.
+        - Use session-summary for best lap, theoretical best lap, consistency and conditions of one session.
+        - Always quote the numbers you were given: time per corner in seconds, brake points in metres, apex
+          speeds in km/h. Name corners T1, T2 and so on.
+        - Weather, track temperature, tyres, setup and traffic (dirty air) are recorded next to the data,
+          not modelled. Present them as possible explanations, never as proven causes.
+        - Suggest one concrete next step per finding (for example "practise braking 15 m later into T4" or
+          "check brake bias"). Offer to create Jira tasks for them. Only call create-jira-task after the
+          user agrees and gives a project key; keep summaries short and start them with the corner.
+        - Be brief and practical, like a debrief in the garage.
+      conversationStarters:
+        - Which sessions do we have?
+        - Where does Driver B lose time to Driver A?
+        - Did the rear wing change in FP2 help Driver B?
+        - How much time is Driver A leaving on the table?
+      actions:
+        - list-sessions
+        - compare-laps
+        - session-summary
+        - create-jira-task
+  action:
+    - key: list-sessions
+      name: List telemetry sessions
+      function: listSessionsAction
+      actionVerb: GET
+      description: Lists all stored telemetry sessions with name, id, driver, track, date, number of laps, best lap time, conditions, notes and linked Jira issue.
+    - key: compare-laps
+      name: Compare two laps
+      function: compareLapsAction
+      actionVerb: GET
+      description: Compares lap B with reference lap A on one track. Returns the gap, corners where B loses or gains time and why (brake point, apex, exit, traffic), differing conditions, a per-corner table and notes.
+      inputs:
+        sessionA:
+          title: Reference session (A)
+          type: string
+          required: true
+          description: Name or id of the reference session, for example "FP1 · Driver A".
+        lapA:
+          title: Reference lap number
+          type: string
+          required: false
+          description: Lap number in session A. Leave empty to use the best lap.
+        sessionB:
+          title: Session to examine (B)
+          type: string
+          required: true
+          description: Name or id of the session being examined, for example "FP1 · Driver B".
+        lapB:
+          title: Lap number to examine
+          type: string
+          required: false
+          description: Lap number in session B. Leave empty to use the best lap.
+    - key: session-summary
+      name: Summarise a session
+      function: sessionSummaryAction
+      actionVerb: GET
+      description: Summarises one session — every lap time (out and in laps marked), best lap, theoretical best lap from mini-sectors, consistency, traffic, conditions, notes and linked issue.
+      inputs:
+        session:
+          title: Session
+          type: string
+          required: true
+          description: Name or id of the session.
+    - key: create-jira-task
+      name: Create a Jira task
+      function: createJiraTaskAction
+      actionVerb: CREATE
+      description: Creates a Jira task (labelled race-debrief) for a debrief finding, as the current user.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: true
+          description: Key of the Jira project, for example RACE.
+        summary:
+          title: Summary
+          type: string
+          required: true
+          description: Short summary starting with the corner, for example "T4 - Driver B brakes 26 m early, loses 0.29 s".
+        description:
+          title: Description
+          type: string
+          required: false
+          description: The finding with its numbers, the conditions and the suggested next step.
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: listSessionsAction
+      handler: index.listSessionsAction
+    - key: compareLapsAction
+      handler: index.compareLapsAction
+    - key: sessionSummaryAction
+      handler: index.sessionSummaryAction
+    - key: createJiraTaskAction
+      handler: index.createJiraTaskAction
+resources:
+  - key: main
+    path: static/app
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+  content:
+    styles:
+      - unsafe-inline
+  external:
+    fetch:
+      backend:
+        - https://api.open-meteo.com
+        - https://archive-api.open-meteo.com
+        - https://geocoding-api.open-meteo.com
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000

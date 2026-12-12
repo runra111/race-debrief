@@ -1,0 +1,21 @@
+{
+  "name": "race-debrief",
+  "version": "0.1.0",
+  "description": "Race Debrief: turn lap telemetry into team decisions in Confluence, Jira and Rovo (Atlassian Forge app)",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "esbuild src/frontend/main.js --bundle --format=iife --target=es2020 --outfile=static/app/build/app.js",
+    "watch": "npm run build -- --watch",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@forge/api": "^5.0.0",
+    "@forge/kvs": "^1.0.0",
+    "@forge/resolver": "^1.6.0"
+  },
+  "devDependencies": {
+    "@forge/bridge": "^4.0.0",
+    "esbuild": "^0.24.0"
+  }
+}
