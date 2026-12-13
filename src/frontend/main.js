@@ -9,6 +9,7 @@ const r0 = x => (x == null || !isFinite(x) ? '—' : String(Math.round(x)));
 const localNow = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
 const fmtDate = d => (d ? new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
 const TOUR_KEY = 'race-debrief:tour-done';
+const PROJ_KEY = 'race-debrief:jira-project'; // last Jira project picked for a task
 
 function toast(msg, bad) { const t = $('#toast'); t.textContent = msg; t.className = 'show' + (bad ? ' bad' : ''); clearTimeout(toast.h); toast.h = setTimeout(() => (t.className = ''), 3800); }
 async function guard(fn) { try { return await fn(); } catch (e) { console.error(e); toast(e.message || String(e), true); } }
@@ -112,7 +113,7 @@ function renderFixes() {
       ${FIXES.map(f => `<tr><td>${f.key ? `<span class="chip iss">${esc(f.key)}</span> ${status(f.key)}` : (f.ref ? `<button data-act="jira-fix" data-sid="${esc(f.found.id)}" data-lap="${f.lap || ''}" data-ref="${esc(f.ref.id)}" data-rlap="${f.refLap || ''}" data-c="${f.corner}">Create Jira task</button>` : '<span class="muted">no issue</span>')}</td><td><b>T${f.corner}</b></td><td>${esc(f.found.name)}<small>vs ${esc(f.ref ? f.ref.name : '—')}</small></td>
         <td class="num mono loss">${T.fmtDelta(f.loss)}</td><td>${f.after ? esc(f.after.name) : '<span class="muted">no newer session yet</span>'}</td>
         <td class="num mono">${f.nowRef == null ? '—' : T.fmtDelta(f.nowRef)}</td><td class="num mono ${f.vsBefore < 0 ? 'gain' : f.vsBefore > 0 ? 'loss' : ''}">${f.vsBefore == null ? '—' : T.fmtDelta(f.vsBefore)}</td><td>${badge(f.verdict)}</td></tr>
-        ${f.ctx.length ? `<tr class="sub"><td colspan="8">Conditions also changed: ${esc(f.ctx.map(c => c.replace(/ for B\b/g, ' afterwards').replace(/ for A\b/g, ' before')).join(' · '))} — so part of the change may come from them.</td></tr>` : ''}`).join('')}
+        ${f.ctx.length ? `<tr class="sub"><td colspan="8">Conditions also changed: ${esc(f.ctx.map(T.fixCtx).join(' · '))} — so part of the change may come from them.</td></tr>` : ''}`).join('')}
       </tbody></table></div>` : '<p class="muted">Create a Jira task from a finding below. After the same driver\'s next session on this track, Race Debrief checks that corner again and tells you whether the fix worked.</p>'}</div>`;
 }
 
@@ -493,9 +494,13 @@ async function jiraDialog(cornerN) {
     ${inForge ? '' : '<p class="warn">Preview: in this standalone page no Jira issue is created. The finding is still tracked under a preview key so you can see fix tracking work.</p>'}
     <p id="j-msg" class="prev" role="status"></p>
     <div class="dacts"><button type="button" data-act="close">Close</button><button type="button" class="pri" id="j-go">Create task</button></div></form>`);
-  guard(async () => { const ps = await jiraProjects(); $('#j-proj').innerHTML = ps.map(p => `<option value="${esc(p.key)}">${esc(p.name)} (${esc(p.key)})</option>`).join('') || '<option value="">No projects</option>'; });
+  guard(async () => {
+    const ps = await jiraProjects(); let last = ''; try { last = localStorage.getItem(PROJ_KEY) || ''; } catch { /* storage blocked */ }
+    $('#j-proj').innerHTML = ps.map(p => `<option value="${esc(p.key)}" ${p.key === last ? 'selected' : ''}>${esc(p.name)} (${esc(p.key)})</option>`).join('') || '<option value="">No projects</option>';
+  });
   $('#j-go').onclick = () => guard(async () => {
     const key = $('#j-proj').value; if (!key) throw new Error('Pick a Jira project.');
+    try { localStorage.setItem(PROJ_KEY, key); } catch { /* storage blocked */ }
     $('#j-go').disabled = true;
     const res = await createJiraIssue({ projectKey: key, summary: $('#j-sum').value.trim(), lines: $('#j-desc').value.split('\n') });
     const issueKey = res.preview ? `${key}-P${Math.floor(Math.random() * 900 + 100)}` : res.key;

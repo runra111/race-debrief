@@ -2806,8 +2806,8 @@
     cmp(wa.wind, wb.wind, 12, "Wind", "km/h");
     if (ca.surface && cb.surface && ca.surface !== cb.surface) out.push(`Surface differs: ${ca.surface} for A, ${cb.surface} for B`);
     if ((wa.precip || 0) > 0.1 || (wb.precip || 0) > 0.1) out.push(`Rain recorded: ${(wa.precip || 0).toFixed(1)} mm/h for A, ${(wb.precip || 0).toFixed(1)} mm/h for B`);
-    if (ca.tyre && cb.tyre && ca.tyre !== cb.tyre) out.push(`Different tyres: "${ca.tyre}" vs "${cb.tyre}"`);
-    if (ca.setup && cb.setup && ca.setup !== cb.setup) out.push(`Different setup: "${ca.setup}" vs "${cb.setup}"`);
+    if (ca.tyre && cb.tyre && ca.tyre !== cb.tyre) out.push(`Different tyres: "${ca.tyre}" for A, "${cb.tyre}" for B`);
+    if (ca.setup && cb.setup && ca.setup !== cb.setup) out.push(`Different setup: "${ca.setup}" for A, "${cb.setup}" for B`);
     return out;
   }
   function bestLap(S) {
@@ -2841,10 +2841,11 @@
     }
     return out;
   }
+  var fixCtx = (c) => c.replace(/ for B\b/g, " afterwards").replace(/ for A\b/g, " before");
   function fixText(f) {
     const head = `${f.key || "No Jira issue yet"} \xB7 T${f.corner}: found in "${f.found.name}" (${fmtDelta(f.loss)} s vs "${f.ref ? f.ref.name : "?"}")`;
     if (!f.after) return `${head} \u2014 ${f.verdict === "waiting" ? "waiting for a newer session of the same driver on this track" : f.verdict}`;
-    return `${head} \u2192 in "${f.after.name}": ${f.nowRef == null ? "?" : fmtDelta(f.nowRef)} s vs the reference, ${f.vsBefore == null ? "?" : fmtDelta(f.vsBefore)} s vs before \u2014 ${f.verdict.toUpperCase()}` + (f.ctx.length ? `. Conditions changed too: ${f.ctx.map((c) => c.replace(/ for B\b/g, " afterwards").replace(/ for A\b/g, " before")).join("; ")}` : "");
+    return `${head} \u2192 in "${f.after.name}": ${f.nowRef == null ? "?" : fmtDelta(f.nowRef)} s vs the reference, ${f.vsBefore == null ? "?" : fmtDelta(f.vsBefore)} s vs before \u2014 ${f.verdict.toUpperCase()}` + (f.ctx.length ? `. Conditions changed too: ${f.ctx.map(fixCtx).join("; ")}` : "");
   }
   function weatherUrl(lat, lon, isoDateTime) {
     const day = String(isoDateTime).slice(0, 10);
@@ -3267,6 +3268,7 @@
   };
   var fmtDate = (d) => d ? new Date(d).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "\u2014";
   var TOUR_KEY = "race-debrief:tour-done";
+  var PROJ_KEY = "race-debrief:jira-project";
   function toast(msg, bad) {
     const t = $("#toast");
     t.textContent = msg;
@@ -3402,7 +3404,7 @@
       ${FIXES.map((f) => `<tr><td>${f.key ? `<span class="chip iss">${esc(f.key)}</span> ${status(f.key)}` : f.ref ? `<button data-act="jira-fix" data-sid="${esc(f.found.id)}" data-lap="${f.lap || ""}" data-ref="${esc(f.ref.id)}" data-rlap="${f.refLap || ""}" data-c="${f.corner}">Create Jira task</button>` : '<span class="muted">no issue</span>'}</td><td><b>T${f.corner}</b></td><td>${esc(f.found.name)}<small>vs ${esc(f.ref ? f.ref.name : "\u2014")}</small></td>
         <td class="num mono loss">${fmtDelta(f.loss)}</td><td>${f.after ? esc(f.after.name) : '<span class="muted">no newer session yet</span>'}</td>
         <td class="num mono">${f.nowRef == null ? "\u2014" : fmtDelta(f.nowRef)}</td><td class="num mono ${f.vsBefore < 0 ? "gain" : f.vsBefore > 0 ? "loss" : ""}">${f.vsBefore == null ? "\u2014" : fmtDelta(f.vsBefore)}</td><td>${badge(f.verdict)}</td></tr>
-        ${f.ctx.length ? `<tr class="sub"><td colspan="8">Conditions also changed: ${esc(f.ctx.map((c) => c.replace(/ for B\b/g, " afterwards").replace(/ for A\b/g, " before")).join(" \xB7 "))} \u2014 so part of the change may come from them.</td></tr>` : ""}`).join("")}
+        ${f.ctx.length ? `<tr class="sub"><td colspan="8">Conditions also changed: ${esc(f.ctx.map(fixCtx).join(" \xB7 "))} \u2014 so part of the change may come from them.</td></tr>` : ""}`).join("")}
       </tbody></table></div>` : `<p class="muted">Create a Jira task from a finding below. After the same driver's next session on this track, Race Debrief checks that corner again and tells you whether the fix worked.</p>`}</div>`;
   }
   function lapOptions(s, cur) {
@@ -4070,11 +4072,20 @@
     <div class="dacts"><button type="button" data-act="close">Close</button><button type="button" class="pri" id="j-go">Create task</button></div></form>`);
     guard(async () => {
       const ps = await jiraProjects();
-      $("#j-proj").innerHTML = ps.map((p) => `<option value="${esc(p.key)}">${esc(p.name)} (${esc(p.key)})</option>`).join("") || '<option value="">No projects</option>';
+      let last = "";
+      try {
+        last = localStorage.getItem(PROJ_KEY) || "";
+      } catch {
+      }
+      $("#j-proj").innerHTML = ps.map((p) => `<option value="${esc(p.key)}" ${p.key === last ? "selected" : ""}>${esc(p.name)} (${esc(p.key)})</option>`).join("") || '<option value="">No projects</option>';
     });
     $("#j-go").onclick = () => guard(async () => {
       const key = $("#j-proj").value;
       if (!key) throw new Error("Pick a Jira project.");
+      try {
+        localStorage.setItem(PROJ_KEY, key);
+      } catch {
+      }
       $("#j-go").disabled = true;
       const res = await createJiraIssue({ projectKey: key, summary: $("#j-sum").value.trim(), lines: $("#j-desc").value.split("\n") });
       const issueKey = res.preview ? `${key}-P${Math.floor(Math.random() * 900 + 100)}` : res.key;

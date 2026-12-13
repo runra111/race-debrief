@@ -264,8 +264,8 @@ export function contextNotes(a = {}, b = {}) {
   cmp(wa.wind, wb.wind, 12, 'Wind', 'km/h');
   if (ca.surface && cb.surface && ca.surface !== cb.surface) out.push(`Surface differs: ${ca.surface} for A, ${cb.surface} for B`);
   if ((wa.precip || 0) > 0.1 || (wb.precip || 0) > 0.1) out.push(`Rain recorded: ${(wa.precip || 0).toFixed(1)} mm/h for A, ${(wb.precip || 0).toFixed(1)} mm/h for B`);
-  if (ca.tyre && cb.tyre && ca.tyre !== cb.tyre) out.push(`Different tyres: "${ca.tyre}" vs "${cb.tyre}"`);
-  if (ca.setup && cb.setup && ca.setup !== cb.setup) out.push(`Different setup: "${ca.setup}" vs "${cb.setup}"`);
+  if (ca.tyre && cb.tyre && ca.tyre !== cb.tyre) out.push(`Different tyres: "${ca.tyre}" for A, "${cb.tyre}" for B`);
+  if (ca.setup && cb.setup && ca.setup !== cb.setup) out.push(`Different setup: "${ca.setup}" for A, "${cb.setup}" for B`);
   return out;
 }
 
@@ -295,11 +295,13 @@ export function fixChecks(list) {
   }
   return out;
 }
+/* context notes of a fix check: A is the session where it was found, B the later one */
+export const fixCtx = c => c.replace(/ for B\b/g, ' afterwards').replace(/ for A\b/g, ' before');
 export function fixText(f) {
   const head = `${f.key || 'No Jira issue yet'} · T${f.corner}: found in "${f.found.name}" (${fmtDelta(f.loss)} s vs "${f.ref ? f.ref.name : '?'}")`;
   if (!f.after) return `${head} — ${f.verdict === 'waiting' ? 'waiting for a newer session of the same driver on this track' : f.verdict}`;
   return `${head} → in "${f.after.name}": ${f.nowRef == null ? '?' : fmtDelta(f.nowRef)} s vs the reference, ${f.vsBefore == null ? '?' : fmtDelta(f.vsBefore)} s vs before — ${f.verdict.toUpperCase()}` +
-    (f.ctx.length ? `. Conditions changed too: ${f.ctx.map(c => c.replace(/ for B\b/g, ' afterwards').replace(/ for A\b/g, ' before')).join('; ')}` : '');
+    (f.ctx.length ? `. Conditions changed too: ${f.ctx.map(fixCtx).join('; ')}` : '');
 }
 
 /* ======================= weather (Open-Meteo, no API key) ======================= */
