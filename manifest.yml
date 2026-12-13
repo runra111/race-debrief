@@ -35,6 +35,8 @@ modules:
         - Suggest one concrete next step per finding (for example "practise braking 15 m later into T4" or
           "check brake bias"). Offer to create Jira tasks for them. Only call create-jira-task after the
           user agrees and gives a project key; keep summaries short and start them with the corner.
+          Pass sessionA, sessionB (and the lap numbers you compared) and the corner as well, so the task is
+          added to fix tracking and re-checked after the driver's next session.
         - Be brief and practical, like a debrief in the garage.
       conversationStarters:
         - Which sessions do we have?
@@ -129,6 +131,41 @@ modules:
           required: false
           description: The finding with its numbers, the conditions and the suggested next
             step.
+        sessionA:
+          title: Reference session (A)
+          type: string
+          required: false
+          description: Name or id of the reference session of the comparison the finding
+            came from. With sessionB and corner, the task is added to fix tracking.
+        lapA:
+          title: Reference lap number
+          type: string
+          required: false
+          description: Lap number in session A. Leave empty for the best lap.
+        sessionB:
+          title: Session where the loss was found (B)
+          type: string
+          required: false
+          description: Name or id of the session where the driver lost the time.
+        lapB:
+          title: Lap number in B
+          type: string
+          required: false
+          description: Lap number in session B. Leave empty for the best lap.
+        corner:
+          title: Corner
+          type: string
+          required: false
+          description: Corner number of the finding, for example 4 or T4.
+  rovo:mcp:
+    - key: race-debrief-mcp
+      name: Race Debrief
+      tools:
+        - list-sessions
+        - compare-laps
+        - session-summary
+        - check-fixes
+        - create-jira-task
   function:
     - key: resolver
       handler: index.handler

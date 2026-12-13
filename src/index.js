@@ -157,7 +157,23 @@ export async function createJiraTaskAction(payload) {
   const r = await api.asUser().requestJira(route`/rest/api/3/issue`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json();
   if (!r.ok) return 'Jira refused the task: ' + ((j.errorMessages || []).concat(Object.values(j.errors || {})).join(' ') || r.status);
-  return `Created ${j.key}: ${summary}`;
+  return `Created ${j.key}: ${summary}` + await trackFinding(payload, j.key);
+}
+
+/* link a task the agent created to fix tracking, when it says which comparison and corner it is about */
+async function trackFinding({ sessionA, sessionB, lapA, lapB, corner }, key) {
+  const n = parseInt(String(corner || '').replace(/^\s*t/i, ''), 10);
+  if (!sessionA || !sessionB || !n) return '. Not added to fix tracking (give sessionA, sessionB and corner to track it).';
+  const ma = await findSession(sessionA), mb = await findSession(sessionB);
+  if (!ma || !mb || ma.id === mb.id) return '. Not added to fix tracking: the sessions were not found.';
+  const SA = await analysed(ma), SB = await analysed(mb), A = pickLap(SA, lapA), B = pickLap(SB, lapB);
+  const c = T.compareLaps(A, B).corners.find(x => x.n === n);
+  if (!c) return `. Not added to fix tracking: there is no corner T${n}.`;
+  const cur = await kvs.get(META + mb.id), old = cur.findings || [];
+  const i = old.findIndex(x => !x.key && x.corner === n && x.refId === ma.id);
+  const f = { key, corner: n, loss: Math.round(c.loss * 1000) / 1000, refId: ma.id, refLap: A.n, lap: B.n, created: new Date().toISOString().slice(0, 16) };
+  await kvs.set(META + mb.id, { ...cur, findings: cleanFindings(i < 0 ? [...old, f] : old.map((x, k) => (k === i ? { ...x, key } : x))) });
+  return `. Added to fix tracking: T${n} in "${mb.name}" vs "${ma.name}" (${T.fmtDelta(c.loss)} s); it is re-checked after ${mb.driver || 'the driver'}'s next session on this track.`;
 }
 
 /* Rovo: did the actions on tracked findings work? Loads only the sessions involved. */

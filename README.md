@@ -28,8 +28,9 @@ Race Debrief is an Atlassian Forge app that closes that loop:
 | **Jira** | "Create Jira task" on any finding pre-fills the summary and a description with the numbers, the context and a link back to the debrief page. The finding is then tracked. |
 | **Fix tracking** | For every tracked finding, the corner is re-measured in the same driver's next session on that track: *fixed* (within 0.05 s of the reference), *improved*, *no change* or *worse*, with the Jira status and the conditions that also changed. |
 | **Confluence pages** | "Publish to Confluence" writes the debrief as a child page in normal Confluence content: searchable, commentable, and readable by Rovo and by AI tools connected to Confluence. |
-| **Rovo agent** | *Race Engineer* has five actions: `list-sessions`, `compare-laps`, `session-summary`, `check-fixes` and `create-jira-task`. Rovo asks for confirmation before it creates anything. |
-| **MCP server** | [`mcp/`](mcp/) runs the same engine locally for Claude Code, Claude Desktop or any MCP client: analyse and compare CSV files, get JSON for code, or Confluence-ready output. |
+| **Rovo agent** | *Race Engineer* has five actions: `list-sessions`, `compare-laps`, `session-summary`, `check-fixes` and `create-jira-task`. Rovo asks for confirmation before it creates anything. A task created with the sessions and corner is added to fix tracking. |
+| **Forge MCP server** | The app's `rovo:mcp` module exposes the same five actions as MCP tools: to custom agents in Rovo Studio, and to any MCP client (Claude, Cursor, …) at `https://mcp.atlassian.com/forge/e90d6445-b2b0-48ed-a8fe-d191a1b2d4c9` once a site admin turns the tools on. They work on the team's stored sessions with the user's own Jira permissions. |
+| **Local MCP server** | [`mcp/`](mcp/) runs the same engine on your machine for CSV files that are not in Atlassian yet: analyse and compare them, get JSON for code, or Confluence-ready output. |
 | **Onboarding** | A skippable 7-step guided tour on first use (the **?** button replays it), a CSV template, sample data and export tips for loggers, apps and sims. |
 
 ## The maths
@@ -94,6 +95,17 @@ forge install --product jira    # same site — needed for Jira task creation
 The app asks for `storage:app`, `read:jira-work`, `write:jira-work`, `read:page:confluence` and `write:page:confluence`, and may call only Open-Meteo for weather.
 
 Then add the **Race Debrief** macro to a Confluence page and click **Load demo sessions**. Open Rovo to chat with **Race Engineer**.
+
+**Use the tools from an MCP client** (Rovo must be on for the site):
+
+1. In Atlassian Administration go to *Apps → Sites → your site → Connected apps*, open **Race Debrief** and turn on the tools you want to expose.
+2. Add the remote server to your client, for example in Claude Code:
+   ```bash
+   claude mcp add --transport http race-debrief https://mcp.atlassian.com/forge/e90d6445-b2b0-48ed-a8fe-d191a1b2d4c9
+   ```
+3. Connect (`/mcp` in Claude Code), pick the site in the OAuth consent screen and approve.
+
+In Rovo Studio the same tools are under *Create agent → Add tools → Connected apps → Race Debrief*.
 
 ## Demo data
 
