@@ -2821,7 +2821,7 @@
     const byId = Object.fromEntries(list.map((S) => [S.meta.id, S])), out = [];
     for (const X of list) for (const f of X.meta.findings || []) {
       const ref = byId[f.refId];
-      const item = { key: f.key, corner: f.corner, loss: f.loss, found: X.meta, ref: ref ? ref.meta : null, after: null, nowRef: null, vsBefore: null, verdict: "waiting", ctx: [] };
+      const item = { key: f.key || "", corner: f.corner, loss: f.loss, lap: f.lap, refLap: f.refLap, found: X.meta, ref: ref ? ref.meta : null, after: null, nowRef: null, vsBefore: null, verdict: "waiting", ctx: [] };
       out.push(item);
       if (!ref) {
         item.verdict = "reference deleted";
@@ -2842,7 +2842,7 @@
     return out;
   }
   function fixText(f) {
-    const head = `${f.key} \xB7 T${f.corner}: found in "${f.found.name}" (${fmtDelta(f.loss)} s vs "${f.ref ? f.ref.name : "?"}")`;
+    const head = `${f.key || "No Jira issue yet"} \xB7 T${f.corner}: found in "${f.found.name}" (${fmtDelta(f.loss)} s vs "${f.ref ? f.ref.name : "?"}")`;
     if (!f.after) return `${head} \u2014 ${f.verdict === "waiting" ? "waiting for a newer session of the same driver on this track" : f.verdict}`;
     return `${head} \u2192 in "${f.after.name}": ${f.nowRef == null ? "?" : fmtDelta(f.nowRef)} s vs the reference, ${f.vsBefore == null ? "?" : fmtDelta(f.vsBefore)} s vs before \u2014 ${f.verdict.toUpperCase()}` + (f.ctx.length ? `. Conditions changed too: ${f.ctx.map((c) => c.replace(/ for B\b/g, " afterwards").replace(/ for A\b/g, " before")).join("; ")}` : "");
   }
@@ -3058,7 +3058,7 @@
           conditions: { weather: { temp: 22, humidity: 53, precip: 0, wind: 10, cloud: 20, source: "sample" }, trackTemp: 34, surface: "dry", tyre: "Soft (new)", setup: "Baseline" },
           notes: "Rear felt nervous on entry to T4. Stuck behind car #12 on lap 3.",
           issue: "",
-          findings: [{ key: "RACE-12", corner: 4, loss: 0.287, refId: "demo-fp1-a", refLap: 2, lap: 2, created: "2026-11-14T12:10" }]
+          findings: [{ key: "", corner: 4, loss: 0.287, refId: "demo-fp1-a", refLap: 2, lap: 2, created: "2026-11-14T12:10" }]
         },
         { brake: { 3: 0.78, 6: 0.86 }, apex: { 1: -0.05 }, exit: { 5: 0.82 } },
         [{ outLap: true, v0: 15 }, {}, { traffic: [1500, 2800] }, {}],
@@ -3074,7 +3074,7 @@
           date: "2026-11-14T15:00",
           conditions: { weather: { temp: 14, humidity: 71, precip: 0, wind: 24, cloud: 90, source: "sample" }, trackTemp: 21, surface: "dry", tyre: "Soft (used, 6 laps)", setup: "Rear wing +1, brake bias 58% \u2192 56%" },
           notes: "Entry to T4 much more stable after the change. Track cold, tyres slow to warm up.",
-          issue: "RACE-12",
+          issue: "",
           findings: []
         },
         { brake: { 3: 0.95, 6: 0.9 }, apex: { 1: -0.04 }, exit: { 5: 0.9 }, vmax: 0.99 },
@@ -3309,7 +3309,7 @@
     const order = [...st.sessions].sort((a, b) => (a.date || "").localeCompare(b.date || "")).map((m) => m.id);
     st.ref = pick(st.ref, order[0]);
     st.cmp = pick(st.cmp, order[1] ?? order[0]);
-    const keys = [...new Set(st.sessions.flatMap((m) => (m.findings || []).map((f) => f.key)))];
+    const keys = [...new Set(st.sessions.flatMap((m) => (m.findings || []).map((f) => f.key)).filter(Boolean))];
     st.statuses = await jiraStatuses(keys).catch(() => ({}));
     render();
     let seen = false;
@@ -3399,7 +3399,7 @@
     };
     el.innerHTML = `<div class="card" id="fixcard"><div class="chead"><h3>Fix tracking</h3><span class="muted">Did the action on a finding actually help?</span></div>
     ${FIXES.length ? `<div class="scroll"><table class="fixes"><thead><tr><th>Issue</th><th>Corner</th><th>Found in</th><th class="num">Then vs ref</th><th>Checked in</th><th class="num">Now vs ref</th><th class="num">Change</th><th>Verdict</th></tr></thead><tbody>
-      ${FIXES.map((f) => `<tr><td><span class="chip iss">${esc(f.key)}</span> ${status(f.key)}</td><td><b>T${f.corner}</b></td><td>${esc(f.found.name)}<small>vs ${esc(f.ref ? f.ref.name : "\u2014")}</small></td>
+      ${FIXES.map((f) => `<tr><td>${f.key ? `<span class="chip iss">${esc(f.key)}</span> ${status(f.key)}` : f.ref ? `<button data-act="jira-fix" data-sid="${esc(f.found.id)}" data-lap="${f.lap || ""}" data-ref="${esc(f.ref.id)}" data-rlap="${f.refLap || ""}" data-c="${f.corner}">Create Jira task</button>` : '<span class="muted">no issue</span>'}</td><td><b>T${f.corner}</b></td><td>${esc(f.found.name)}<small>vs ${esc(f.ref ? f.ref.name : "\u2014")}</small></td>
         <td class="num mono loss">${fmtDelta(f.loss)}</td><td>${f.after ? esc(f.after.name) : '<span class="muted">no newer session yet</span>'}</td>
         <td class="num mono">${f.nowRef == null ? "\u2014" : fmtDelta(f.nowRef)}</td><td class="num mono ${f.vsBefore < 0 ? "gain" : f.vsBefore > 0 ? "loss" : ""}">${f.vsBefore == null ? "\u2014" : fmtDelta(f.vsBefore)}</td><td>${badge(f.verdict)}</td></tr>
         ${f.ctx.length ? `<tr class="sub"><td colspan="8">Conditions also changed: ${esc(f.ctx.map((c) => c.replace(/ for B\b/g, " afterwards").replace(/ for A\b/g, " before")).join(" \xB7 "))} \u2014 so part of the change may come from them.</td></tr>` : ""}`).join("")}
@@ -3861,6 +3861,16 @@
       return render();
     }
     if (act === "jira") return jiraDialog(+b.dataset.c);
+    if (act === "jira-fix") {
+      const d = b.dataset;
+      st.ref = { id: d.ref, lap: +d.rlap || null };
+      st.cmp = { id: d.sid, lap: +d.lap || null };
+      const fix = (s) => s.lap && st.cache[s.id]?.an.some((a) => a.n === s.lap) ? s : { id: s.id, lap: st.cache[s.id].stats.best };
+      st.ref = fix(st.ref);
+      st.cmp = fix(st.cmp);
+      render();
+      return jiraDialog(+d.c);
+    }
     if (act === "publish") return publishDialog();
     if (act === "close") return $("#dlg").close();
   }
@@ -4069,7 +4079,9 @@
       const res = await createJiraIssue({ projectKey: key, summary: $("#j-sum").value.trim(), lines: $("#j-desc").value.split("\n") });
       const issueKey = res.preview ? `${key}-P${Math.floor(Math.random() * 900 + 100)}` : res.key;
       const finding = { key: issueKey, corner: f.n, loss: +f.loss.toFixed(3), refId: SA.meta.id, refLap: A.n, lap: B2.n, created: localNow() };
-      await api.updateMeta(SB.meta.id, { findings: [...SB.meta.findings || [], finding] });
+      const old = SB.meta.findings || [], i = old.findIndex((x2) => !x2.key && x2.corner === f.n && x2.refId === SA.meta.id);
+      const findings = i < 0 ? [...old, finding] : old.map((x2, j) => j === i ? { ...x2, key: issueKey } : x2);
+      await api.updateMeta(SB.meta.id, { findings });
       $("#j-msg").className = "prev ok";
       $("#j-msg").innerHTML = res.preview ? `Preview: tracked as <b>${esc(issueKey)}</b> (no Jira issue is created outside Atlassian).` : `Created <b>${esc(issueKey)}</b> and added it to fix tracking. <button type="button" class="link" id="j-open">Open in Jira</button>`;
       $("#j-open")?.addEventListener("click", () => openIssue(issueKey));

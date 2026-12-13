@@ -281,7 +281,7 @@ export function fixChecks(list) {
   const byId = Object.fromEntries(list.map(S => [S.meta.id, S])), out = [];
   for (const X of list) for (const f of X.meta.findings || []) {
     const ref = byId[f.refId];
-    const item = { key: f.key, corner: f.corner, loss: f.loss, found: X.meta, ref: ref ? ref.meta : null, after: null, nowRef: null, vsBefore: null, verdict: 'waiting', ctx: [] };
+    const item = { key: f.key || '', corner: f.corner, loss: f.loss, lap: f.lap, refLap: f.refLap, found: X.meta, ref: ref ? ref.meta : null, after: null, nowRef: null, vsBefore: null, verdict: 'waiting', ctx: [] };
     out.push(item);
     if (!ref) { item.verdict = 'reference deleted'; continue; }
     const later = list.filter(Y => Y !== X && Y.meta.driver === X.meta.driver && Y.meta.track === X.meta.track && (Y.meta.date || '') > (X.meta.date || ''))
@@ -296,7 +296,7 @@ export function fixChecks(list) {
   return out;
 }
 export function fixText(f) {
-  const head = `${f.key} · T${f.corner}: found in "${f.found.name}" (${fmtDelta(f.loss)} s vs "${f.ref ? f.ref.name : '?'}")`;
+  const head = `${f.key || 'No Jira issue yet'} · T${f.corner}: found in "${f.found.name}" (${fmtDelta(f.loss)} s vs "${f.ref ? f.ref.name : '?'}")`;
   if (!f.after) return `${head} — ${f.verdict === 'waiting' ? 'waiting for a newer session of the same driver on this track' : f.verdict}`;
   return `${head} → in "${f.after.name}": ${f.nowRef == null ? '?' : fmtDelta(f.nowRef)} s vs the reference, ${f.vsBefore == null ? '?' : fmtDelta(f.vsBefore)} s vs before — ${f.verdict.toUpperCase()}` +
     (f.ctx.length ? `. Conditions changed too: ${f.ctx.map(c => c.replace(/ for B\b/g, ' afterwards').replace(/ for A\b/g, ' before')).join('; ')}` : '');
@@ -490,14 +490,15 @@ export function demoSessions() {
     buildSession({ ...base, id: 'demo-fp1-b', name: 'FP1 · Driver B', driver: 'Driver B', date: '2026-11-14T10:30',
       conditions: { weather: { temp: 22, humidity: 53, precip: 0, wind: 10, cloud: 20, source: 'sample' }, trackTemp: 34, surface: 'dry', tyre: 'Soft (new)', setup: 'Baseline' },
       notes: 'Rear felt nervous on entry to T4. Stuck behind car #12 on lap 3.', issue: '',
-      findings: [{ key: 'RACE-12', corner: 4, loss: 0.287, refId: 'demo-fp1-a', refLap: 2, lap: 2, created: '2026-11-14T12:10' }] },
+      findings: [{ key: '', corner: 4, loss: 0.287, refId: 'demo-fp1-a', refLap: 2, lap: 2, created: '2026-11-14T12:10' }] },
       { brake: { 3: 0.78, 6: 0.86 }, apex: { 1: -0.05 }, exit: { 5: 0.82 } }, [{ outLap: true, v0: 15 }, {}, { traffic: [1500, 2800] }, {}], 23, true),
     buildSession({ ...base, id: 'demo-fp2-b', name: 'FP2 · Driver B — rear wing +1', driver: 'Driver B', date: '2026-11-14T15:00',
       conditions: { weather: { temp: 14, humidity: 71, precip: 0, wind: 24, cloud: 90, source: 'sample' }, trackTemp: 21, surface: 'dry', tyre: 'Soft (used, 6 laps)', setup: 'Rear wing +1, brake bias 58% → 56%' },
-      notes: 'Entry to T4 much more stable after the change. Track cold, tyres slow to warm up.', issue: 'RACE-12', findings: [] },
+      notes: 'Entry to T4 much more stable after the change. Track cold, tyres slow to warm up.', issue: '', findings: [] },
       { brake: { 3: 0.95, 6: 0.9 }, apex: { 1: -0.04 }, exit: { 5: 0.9 }, vmax: 0.99 }, [{ outLap: true, v0: 15, cold: 0.97 }, { cold: 0.985 }, {}, {}], 37, true),
   ];
-  // the RACE-12 finding records the T4 loss exactly as the app measures it
+  // the T4 finding records the loss exactly as the app measures it. It has no Jira key yet:
+  // "Create Jira task" in fix tracking links it to a real issue on whatever site the demo runs on.
   const f = list[1].meta.findings[0], A = analyzeLap(list[0].laps[f.refLap - 1]), B = analyzeLap(list[1].laps[f.lap - 1]);
   const c = compareLaps(A, B).corners.find(x => x.n === f.corner); if (c) f.loss = round(c.loss, 3);
   return list;

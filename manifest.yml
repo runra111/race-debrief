@@ -24,7 +24,7 @@ modules:
           compare-laps with the reference as session A and the lap being examined as session B. Leave the
           lap numbers empty to use each session's best lap.
         - Use session-summary for best lap, theoretical best lap, consistency and conditions of one session.
-        - For "did the fix work", "is RACE-12 solved" or "what happened after the change", call check-fixes:
+        - For "did the fix work", "is the T4 issue solved" or "what happened after the change", call check-fixes:
           it re-measures every corner that became a Jira task in the driver's later session.
         - Brake points come from the brake pedal when it is logged, otherwise from the deceleration.
           Throttle data, when present, shows how far after the apex the driver reaches full throttle.
@@ -41,7 +41,7 @@ modules:
         - Where does Driver B lose time to Driver A?
         - Did the rear wing change in FP2 help Driver B?
         - How much time is Driver A leaving on the table?
-        - Did the fix for RACE-12 work?
+        - Did the fix in T4 work?
       actions:
         - list-sessions
         - compare-laps

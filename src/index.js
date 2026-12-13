@@ -62,7 +62,7 @@ function cleanFindings(list) {
   return list.slice(0, 50).map(f => ({
     key: String(f.key || '').slice(0, 40), corner: +f.corner || 0, loss: +f.loss || 0, refId: String(f.refId || '').slice(0, 60),
     refLap: +f.refLap || null, lap: +f.lap || null, created: String(f.created || '').slice(0, 25),
-  })).filter(f => f.key && f.corner && f.refId);
+  })).filter(f => f.corner && f.refId);
 }
 
 /* ---------------- resolver for the Custom UI ---------------- */

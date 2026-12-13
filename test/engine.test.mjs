@@ -41,11 +41,12 @@ test('CSV round trip with header and decimal commas', () => {
   assert.throws(() => T.parseCSV('a,b\n1,2'), /time and speed/);
 });
 
-test('fix tracking: RACE-12 (T4) is checked against the later FP2 session', () => {
+test('fix tracking: the demo T4 finding (no Jira key yet) is checked against the later FP2 session', () => {
   const list = demo.map(s => { const an = s.laps.map(T.analyzeLap); return { meta: s.meta, an, stats: T.sessionStats(an) }; });
   const fx = T.fixChecks(list);
   console.log(fx.map(T.fixText).join('\n'));
-  assert.equal(fx.length, 1);
+  assert.equal(fx.length, 1); assert.equal(fx[0].key, '');
+  assert.match(T.fixText(fx[0]), /^No Jira issue yet · T4:/);
   assert.equal(fx[0].after.id, 'demo-fp2-b');
   assert.ok(fx[0].vsBefore < -0.1, 'T4 got faster after the change');
   assert.ok(['improved', 'fixed'].includes(fx[0].verdict));

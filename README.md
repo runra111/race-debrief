@@ -97,7 +97,7 @@ Then add the **Race Debrief** macro to a Confluence page and click **Load demo s
 
 ## Demo data
 
-The three demo sessions are **simulated**: a fictional 3.6 km circuit, a club single-seater model with drag-limited acceleration and aero-assisted braking, and 10 Hz logging with sensor noise. Throttle, brake and GPS traces are derived from the same model. Driver B has deliberate weaknesses: earlier braking into T4, softer braking into T7, a slower T2 apex, a late throttle at the T6 exit and one lap in traffic. The FP2 session shows the effect of a setup change (tracked as RACE-12) on a colder track. None of it is real team telemetry.
+The three demo sessions are **simulated**: a fictional 3.6 km circuit, a club single-seater model with drag-limited acceleration and aero-assisted braking, and 10 Hz logging with sensor noise. Throttle, brake and GPS traces are derived from the same model. Driver B has deliberate weaknesses: earlier braking into T4, softer braking into T7, a slower T2 apex, a late throttle at the T6 exit and one lap in traffic. The FP2 session shows the effect of a setup change (the T4 finding, which starts without a Jira issue: "Create Jira task" in fix tracking links it to a real one on your site) on a colder track. None of it is real team telemetry.
 
 ## Notes
 

@@ -37,7 +37,7 @@ async function refresh() {
   };
   const order = [...st.sessions].sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(m => m.id);
   st.ref = pick(st.ref, order[0]); st.cmp = pick(st.cmp, order[1] ?? order[0]);
-  const keys = [...new Set(st.sessions.flatMap(m => (m.findings || []).map(f => f.key)))];
+  const keys = [...new Set(st.sessions.flatMap(m => (m.findings || []).map(f => f.key)).filter(Boolean))];
   st.statuses = await jiraStatuses(keys).catch(() => ({}));
   render();
   let seen = false; try { seen = !!localStorage.getItem(TOUR_KEY); } catch { /* storage blocked */ }
@@ -109,7 +109,7 @@ function renderFixes() {
   const status = k => { const s = st.statuses[k]; return s ? `<span class="jst ${s.cat === 'done' ? 'done' : ''}">${esc(s.name)}</span>` : ''; };
   el.innerHTML = `<div class="card" id="fixcard"><div class="chead"><h3>Fix tracking</h3><span class="muted">Did the action on a finding actually help?</span></div>
     ${FIXES.length ? `<div class="scroll"><table class="fixes"><thead><tr><th>Issue</th><th>Corner</th><th>Found in</th><th class="num">Then vs ref</th><th>Checked in</th><th class="num">Now vs ref</th><th class="num">Change</th><th>Verdict</th></tr></thead><tbody>
-      ${FIXES.map(f => `<tr><td><span class="chip iss">${esc(f.key)}</span> ${status(f.key)}</td><td><b>T${f.corner}</b></td><td>${esc(f.found.name)}<small>vs ${esc(f.ref ? f.ref.name : '—')}</small></td>
+      ${FIXES.map(f => `<tr><td>${f.key ? `<span class="chip iss">${esc(f.key)}</span> ${status(f.key)}` : (f.ref ? `<button data-act="jira-fix" data-sid="${esc(f.found.id)}" data-lap="${f.lap || ''}" data-ref="${esc(f.ref.id)}" data-rlap="${f.refLap || ''}" data-c="${f.corner}">Create Jira task</button>` : '<span class="muted">no issue</span>')}</td><td><b>T${f.corner}</b></td><td>${esc(f.found.name)}<small>vs ${esc(f.ref ? f.ref.name : '—')}</small></td>
         <td class="num mono loss">${T.fmtDelta(f.loss)}</td><td>${f.after ? esc(f.after.name) : '<span class="muted">no newer session yet</span>'}</td>
         <td class="num mono">${f.nowRef == null ? '—' : T.fmtDelta(f.nowRef)}</td><td class="num mono ${f.vsBefore < 0 ? 'gain' : f.vsBefore > 0 ? 'loss' : ''}">${f.vsBefore == null ? '—' : T.fmtDelta(f.vsBefore)}</td><td>${badge(f.verdict)}</td></tr>
         ${f.ctx.length ? `<tr class="sub"><td colspan="8">Conditions also changed: ${esc(f.ctx.map(c => c.replace(/ for B\b/g, ' afterwards').replace(/ for A\b/g, ' before')).join(' · '))} — so part of the change may come from them.</td></tr>` : ''}`).join('')}
@@ -358,6 +358,11 @@ async function onClick(e) {
   }
   if (act === 'swap') { [st.ref, st.cmp] = [st.cmp, st.ref]; return render(); }
   if (act === 'jira') return jiraDialog(+b.dataset.c);
+  if (act === 'jira-fix') { // open the comparison the finding came from, then the same dialog
+    const d = b.dataset; st.ref = { id: d.ref, lap: +d.rlap || null }; st.cmp = { id: d.sid, lap: +d.lap || null };
+    const fix = s => s.lap && st.cache[s.id]?.an.some(a => a.n === s.lap) ? s : { id: s.id, lap: st.cache[s.id].stats.best }; st.ref = fix(st.ref); st.cmp = fix(st.cmp);
+    render(); return jiraDialog(+d.c);
+  }
   if (act === 'publish') return publishDialog();
   if (act === 'close') return $('#dlg').close();
 }
@@ -495,7 +500,10 @@ async function jiraDialog(cornerN) {
     const res = await createJiraIssue({ projectKey: key, summary: $('#j-sum').value.trim(), lines: $('#j-desc').value.split('\n') });
     const issueKey = res.preview ? `${key}-P${Math.floor(Math.random() * 900 + 100)}` : res.key;
     const finding = { key: issueKey, corner: f.n, loss: +f.loss.toFixed(3), refId: SA.meta.id, refLap: A.n, lap: B.n, created: localNow() };
-    await api.updateMeta(SB.meta.id, { findings: [...(SB.meta.findings || []), finding] });
+    // a finding already tracked without an issue (the demo one) gets the key instead of a duplicate
+    const old = SB.meta.findings || [], i = old.findIndex(x => !x.key && x.corner === f.n && x.refId === SA.meta.id);
+    const findings = i < 0 ? [...old, finding] : old.map((x, j) => j === i ? { ...x, key: issueKey } : x);
+    await api.updateMeta(SB.meta.id, { findings });
     $('#j-msg').className = 'prev ok';
     $('#j-msg').innerHTML = res.preview ? `Preview: tracked as <b>${esc(issueKey)}</b> (no Jira issue is created outside Atlassian).` : `Created <b>${esc(issueKey)}</b> and added it to fix tracking. <button type="button" class="link" id="j-open">Open in Jira</button>`;
     $('#j-open')?.addEventListener('click', () => openIssue(issueKey));
