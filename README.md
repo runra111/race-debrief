@@ -115,4 +115,4 @@ The three demo sessions are **simulated**: a fictional 3.6 km circuit, a club si
 
 - Built for Codegeist 2026 (Atlassian Forge).
 - Inspired by the Atlassian Williams Racing partnership, but aimed at teams without a data department.
-- License: MIT.
+- [Privacy Policy](PRIVACY.md) · [Terms of Service](TERMS.md) · License: MIT.
